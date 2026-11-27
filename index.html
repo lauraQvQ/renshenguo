@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="敦煌384号窟壁画《人参果》藏在黑暗里，用鼠标或手指当手电筒去照亮它。">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
+<title>人参果</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Layout: one full-bleed WebGL stage; a dim title card over it before the torch is lit; two faint controls in the bottom corners. */
+:root {
+  --void: #050404;
+  --ash: #cfc3b1;
+  --dim: #7a6e62;
+  --ember: #c4512f;
+  --veil: rgba(6, 4, 4, 0.62);
+  --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--void);
+  color: var(--ash);
+  font-family: var(--serif);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: none;
+}
+#intro {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 50%, rgba(6,4,4,0.35) 0%, var(--veil) 65%);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  transition: opacity 1.4s ease;
+  z-index: 5;
+}
+#intro.gone { opacity: 0; pointer-events: none; }
+.card { display: grid; gap: 1.4rem; justify-items: center; max-width: 30rem; }
+.card h1 {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 7vw, 3.6rem);
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  color: var(--ash);
+  text-shadow: 0 0 24px rgba(196, 81, 47, 0.25);
+  text-wrap: balance;
+}
+.card p { margin: 0; color: var(--dim); line-height: 1.9; font-size: 0.95rem; }
+#start {
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.2em;
+  padding: 0.8rem 2rem 0.8rem 2.2rem;
+  color: var(--ash);
+  background: transparent;
+  border: 1px solid rgba(207, 195, 177, 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color .3s, color .3s, box-shadow .3s;
+}
+#start:hover, #start:focus-visible {
+  outline: none;
+  border-color: var(--ember);
+  color: #fff3e4;
+  box-shadow: 0 0 28px rgba(196, 81, 47, 0.35);
+}
+.card .cave { font-size: 0.95rem; letter-spacing: 0.4em; padding-left: 0.4em; color: var(--dim); margin-bottom: -0.6rem; }
+.card .how { font-size: 0.9rem; line-height: 2.1; letter-spacing: 0.08em; color: #a3968a; }
+.ctrl {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 4;
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  color: var(--dim);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(122, 110, 98, 0.25);
+  border-radius: 2px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity .3s, color .3s;
+}
+.ctrl:hover, .ctrl:focus-visible { opacity: 1; color: var(--ash); outline: none; }
+#sound { left: calc(14px + env(safe-area-inset-left, 0px)); }
+#torch { right: calc(14px + env(safe-area-inset-right, 0px)); }
+#hint {
+  position: fixed; left: 50%;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  white-space: nowrap;
+  transition: opacity 2s;
+  pointer-events: none;
+}
+#hint.gone { opacity: 0; }
+#err { position: fixed; inset: 0; display: grid; place-items: center; padding: 2rem; color: var(--ash); text-align: center; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="一幅水彩画，藏在黑暗中，用手电筒照亮"></canvas>
+
+<div id="intro">
+  <div class="card">
+    <p class="cave">384号窟壁画</p>
+    <h1>人参果</h1>
+    <p class="how" id="how"></p>
+    <button id="start" type="button">打开手电筒</button>
+  </div>
+</div>
+
+<button class="ctrl" id="sound" type="button" hidden>声音：开</button>
+<button class="ctrl" id="torch" type="button" hidden>关掉手电</button>
+<div id="hint" hidden></div>
+<div id="err" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- painting landmarks (image pixels, 2000 × 1468) ----------
+const IMG_W = 2000, IMG_H = 1468;
+const POD = [1000, 258];                       // the fruit with the unborn child
+const EYES = [
+  [298, 493], [325, 497],    // old man
+  [425, 566], [452, 565],    // old woman with the shawl
+  [1607, 483], [1635, 483],  // young woman
+  [1780, 403], [1807, 403],  // young man
+];
+const FACES = [0, 1, 2, 3].map(i => [(EYES[i*2][0] + EYES[i*2+1][0]) / 2, (EYES[i*2][1] + EYES[i*2+1][1]) / 2]);
+const DEBUG = location.hash === '#debug';
+
+const isTouch = matchMedia('(pointer: coarse)').matches;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOTION = reduceMotion ? 0.3 : 1.0;
+
+document.getElementById('how').innerHTML = isTouch
+  ? '手指按住拖动，光照在手指上方<br>双指捏合，调节光圈大小<br>双击屏幕，开关手电筒'
+  : '移动鼠标，光照到哪里哪里就亮<br>滚动滚轮，调节光圈大小<br>单击鼠标，开关手电筒';
+
+// ---------- WebGL ----------
+const canvas = document.getElementById('stage');
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false });
+const errBox = document.getElementById('err');
+if (!gl) { errBox.hidden = false; errBox.textContent = '这个浏览器不支持 WebGL，手电筒点不亮。换一个浏览器试试。'; return; }
+
+const VS = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
+const FS = `
+precision highp float;
+uniform sampler2D uTex, uMask;
+uniform vec2 uRes, uImg, uOff, uLight;
+uniform float uScale, uRad, uPower, uTime, uHeart, uMotion, uDpr, uFilament;
+uniform vec2 uEye[8];
+uniform float uEyeI[4];
+const vec2 POD = vec2(1000.0, 258.0);
+const vec2 PODR = vec2(88.0, 122.0);
+
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+vec2 hash2(vec2 p){ float h = hash(p); return vec2(h, hash(p + h + 17.0)); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), u.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), u.x), u.y);
+}
+vec3 tex(vec2 q){ return texture2D(uTex, clamp(q/uImg, 0.0, 1.0)).rgb; }
+float lum(vec2 q){ return dot(tex(q), vec3(0.299, 0.587, 0.114)); }
+float paper(vec2 q){ return noise(q*0.35)*0.6 + noise(q*1.1)*0.4; }
+float softBox(vec2 q, vec2 c, vec2 h, float f){ vec2 d = abs(q-c)-h; return 1.0 - smoothstep(-f, f, max(d.x, d.y)); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  vec2 dl = p - uLight;
+  float r = length(dl) / uRad;
+  vec2 q = (p + uOff) / uScale;
+
+  // the picture drifts at the edge of the light, where you are not quite looking
+  float creep = smoothstep(0.8, 1.35, r) * (1.0 - smoothstep(1.6, 3.2, r));
+  vec2 nq = q * 0.005;
+  vec2 w = vec2(noise(nq + vec2(uTime*0.11, 0.0)), noise(nq + vec2(3.7, uTime*0.09))) - 0.5;
+  q += w * (creep*16.0 + 2.0) * uMotion;
+
+  // the fruit's heartbeat swells it from inside
+  vec2 dp = (q - POD) / PODR; float e = length(dp);
+  q -= (q - POD) * uHeart * 0.05 * (1.0 - smoothstep(0.45, 1.3, e));
+
+  bool inside = q.x >= 0.0 && q.y >= 0.0 && q.x <= uImg.x && q.y <= uImg.y;
+  vec3 s = tex(q);
+  vec3 a = pow(s, vec3(2.2));
+
+  // gilded parts: R = flat leaf (wheel flames, mallet, headband), G = the bowl
+  vec3 mk = texture2D(uMask, clamp(q/uImg, 0.0, 1.0)).rgb;
+  float fm = mk.r, bm = mk.g, leaf = max(fm, bm);
+  vec3 goldBase = pow(vec3(0.80, 0.62, 0.30), vec3(2.2)) * (0.7 + 0.55*noise(q*0.12)) * (0.85 + 0.3*noise(q*0.6));
+  float inkKeep = clamp(dot(s, vec3(0.299, 0.587, 0.114)) / 0.72, 0.3, 1.15);  // keep the painted lines and shadows
+  a = mix(a, goldBase * mix(1.0, inkKeep, 0.85), leaf*0.92);
+
+  // surface relief: pigment edges plus the tooth of watercolour paper
+  float px = 1.2;
+  float gx = lum(q+vec2(px,0.0)) - lum(q-vec2(px,0.0));
+  float gy = lum(q+vec2(0.0,px)) - lum(q-vec2(0.0,px));
+  float pgx = paper(q+vec2(px,0.0)) - paper(q-vec2(px,0.0));
+  float pgy = paper(q+vec2(0.0,px)) - paper(q-vec2(0.0,px));
+  vec3 n = normalize(vec3(-(gx*1.6 + pgx*0.35), -(gy*1.6 + pgy*0.35), 1.0));
+
+  // the bowl is a curved metal form: concave rim on top, convex belly below
+  if (bm > 0.0) {
+    float u = clamp((q.x - 998.0) / 100.0, -1.0, 1.0);
+    float v = clamp((q.y - 405.0) / 60.0, 0.0, 1.0);
+    vec3 nb;
+    if (v < 0.28) nb = normalize(vec3(-u*0.55, -0.45 + v, 0.75));
+    else { float vb = (v - 0.28) / 0.72; nb = normalize(vec3(u*0.9, 0.15 + 0.85*vb, sqrt(max(0.0, 1.0 - u*u))*0.9 + 0.1)); }
+    n = normalize(mix(n, normalize(nb + vec3(n.xy*0.6, 0.0)), bm));
+  }
+
+  vec3 L = normalize(vec3(-dl, uRad*1.3));
+  float diff = clamp(max(dot(n, L), 0.0) / L.z, 0.0, 1.8);
+  diff = mix(1.0, diff, 0.85);
+
+  // beam: hot centre, soft body, reflector rim, faint spill, uneven lens
+  float ang = atan(dl.y, dl.x);
+  float imperf = 0.9 + 0.2*noise(vec2(ang*2.5, r*3.0) + 11.0);
+  float hot = exp(-r*r*5.5);
+  float body = 1.0 - smoothstep(0.55, 1.0, r);
+  float rim = smoothstep(0.86, 0.95, r) * (1.0 - smoothstep(0.95, 1.02, r));
+  float spill = exp(-r*2.4) * 0.16;
+  float rings = 1.0 + 0.05*sin(r*44.0)*body;
+  float I = (hot*0.95 + body*0.5 + rim*0.12 + spill) * rings * imperf * uPower;
+  vec3 beam = mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.93, 0.82), hot);
+  beam = mix(beam, vec3(1.0, 0.5, 0.22), uFilament);
+  vec3 amb = vec3(0.0035, 0.004, 0.0065);
+  vec3 col = a * (beam*I*diff*0.95*(1.0 - 0.4*bm) + amb);
+
+  // gold leaf: crumpled foil, each fleck catches the light at its own angle
+  float gm = max(softBox(q, vec2(815.0, 735.0), vec2(62.0, 102.0), 18.0),
+                 softBox(q, vec2(1305.0, 757.0), vec2(36.0, 96.0), 15.0));
+  gm *= smoothstep(0.06, 0.2, s.r - s.b) * smoothstep(0.38, 0.58, s.g);
+  gm = max(gm, leaf);
+  vec2 jn = hash2(floor(q/5.0)) - 0.5;
+  vec3 ng = normalize(n + vec3(jn*mix(1.1, 0.4, bm), 0.0));
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(ng, H), 0.0), 70.0);
+  float sheen = pow(max(dot(n, H), 0.0), mix(8.0, 22.0, bm)) * mix(0.35, 1.6, bm);
+  col += gm * (spec*3.5 + sheen) * vec3(1.0, 0.78, 0.42) * beam * (hot*0.7 + body*0.6) * uPower;
+
+  // what glows on its own
+  float podM = 1.0 - smoothstep(0.65, 1.1, e);
+  float warm = smoothstep(0.15, 0.45, s.r - s.b);
+  vec3 em = a * vec3(1.0, 0.3, 0.12) * podM * warm * (0.03 + 0.6*uHeart);
+  em += vec3(0.35, 0.04, 0.02) * exp(-e*e*1.2) * 0.04 * uHeart;
+  float fruit = smoothstep(0.3, 0.45, s.r - s.b) * smoothstep(0.4, 0.55, s.g) * (1.0 - smoothstep(430.0, 560.0, q.y));
+  float fl = noise(q*0.015 + vec2(uTime*0.6, -uTime*0.4));
+  em += a * vec3(1.0, 0.45, 0.15) * fruit * (0.015 + 0.09*fl*fl);
+  for (int i = 0; i < 8; i++) {
+    float d = length(q - uEye[i]);
+    em += vec3(0.85, 1.0, 0.7) * (exp(-d*d/14.0)*2.4 + exp(-d/10.0)*0.12) * uEyeI[i/2];
+  }
+
+  // dust drifting through the beam
+  vec2 dq = p/(36.0*uDpr) + vec2(uTime*0.04, -uTime*0.09);
+  vec2 ci = floor(dq); vec2 f = fract(dq) - 0.5;
+  vec2 o = (hash2(ci) - 0.5)*0.7 + 0.12*vec2(sin(uTime*0.7 + ci.x), cos(uTime*0.6 + ci.y));
+  float mote = smoothstep(0.07, 0.0, length(f - o)) * step(0.82, hash(ci + 5.3));
+  col += beam * mote * (hot + body*0.3) * 0.05 * uPower;
+
+  col += em;
+  if (!inside) col = vec3(0.0);
+  col = aces(col * 1.15);
+  vec2 uv = p / uRes;
+  col *= 1.0 - 0.55*smoothstep(0.35, 1.05, length((uv - 0.5)*vec2(uRes.x/uRes.y, 1.0))*1.1);
+  col = pow(max(col, 0.0), vec3(1.0/2.2));
+  float darkness = 1.0 - clamp(dot(col, vec3(0.333))*2.5, 0.0, 1.0);
+  col += (hash(p + fract(uTime*7.13)*vec2(311.0, 173.0)) - 0.5) * (0.015 + 0.035*darkness);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+try {
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+} catch (e) {
+  console.error(e); errBox.hidden = false; errBox.textContent = '手电筒坏了（着色器编译失败）。'; return;
+}
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'aPos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+const U = {};
+['uTex','uMask','uRes','uImg','uOff','uLight','uScale','uRad','uPower','uTime','uHeart','uMotion','uDpr','uFilament','uEye','uEyeI']
+  .forEach(n => U[n] = gl.getUniformLocation(prog, n === 'uEye' || n === 'uEyeI' ? n + '[0]' : n));
+
+let loaded = 0, ready = false;
+function loadTexture(src, unit, format) {
+  const t = gl.createTexture();
+  const im = new Image();
+  im.onload = () => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, im);
+    if (++loaded === 2) ready = true;
+  };
+  im.onerror = () => { errBox.hidden = false; errBox.textContent = '画没有加载出来。刷新一下试试。'; };
+  im.src = src;
+}
+loadTexture('painting.jpg', 0, gl.RGB);
+loadTexture('gold-mask.png', 1, gl.RGB);
+
+// ---------- sizing ----------
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  radMin = Math.min(W, H) * 0.1; radMax = Math.min(W, H) * 0.55;
+  radT = Math.min(Math.max(radT || Math.min(W, H) * (isTouch ? 0.3 : 0.24), radMin), radMax);
+}
+let radMin = 40, radMax = 400, radT = 0;
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- state ----------
+const target = { x: W * 0.5, y: H * 0.55 };
+const lp = { x: target.x, y: target.y };
+let rad = radT;
+const off = { x: 0, y: 0 };
+let offInit = false;
+let on = false, power = 0, started = false;
+let time = 0, last = performance.now();
+let heartPhase = 0, lastBeat = 0, dubDone = false;
+let podDwell = 0;
+let ev = null, nextEv = 9;
+const faces = FACES.map(() => ({ ei: 0, darkT: 0, delay: 1.6 + Math.random() * 2.5, blinkAt: 3 + Math.random() * 5, shown: false }));
+let lastSting = -99;
+
+const rnd = Math.random;
+const hash1 = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- sound (all synthesised) ----------
+let ac = null, master = null, droneGain = null, buzzGain = null, muted = false;
+function initAudio() {
+  if (ac) return;
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+  // low drone: two beating sines and a breath of brown noise
+  droneGain = ac.createGain(); droneGain.gain.value = 0; droneGain.connect(master);
+  const lp1 = ac.createBiquadFilter(); lp1.type = 'lowpass'; lp1.frequency.value = 220; lp1.connect(droneGain);
+  [[41.2, 0.5], [41.75, 0.5], [61.9, 0.12]].forEach(([f, g]) => {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const gg = ac.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(lp1); o.start();
+  });
+  const len = ac.sampleRate * 4, nb = ac.createBuffer(1, len, ac.sampleRate), d = nb.getChannelData(0);
+  let lastv = 0; for (let i = 0; i < len; i++) { lastv = (lastv + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = lastv * 3.5; }
+  const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 0.6;
+  const ng = ac.createGain(); ng.gain.value = 0.35;
+  const lfo = ac.createOscillator(); lfo.frequency.value = 0.07; const lfoG = ac.createGain(); lfoG.gain.value = 0.25;
+  lfo.connect(lfoG); lfoG.connect(ng.gain); lfo.start();
+  ns.connect(bp); bp.connect(ng); ng.connect(droneGain); ns.start();
+  droneGain.gain.setTargetAtTime(0.16, ac.currentTime, 2.5);
+  // electrical buzz used while the torch flickers
+  const bz = ac.createOscillator(); bz.type = 'sawtooth'; bz.frequency.value = 118;
+  const bzf = ac.createBiquadFilter(); bzf.type = 'bandpass'; bzf.frequency.value = 900; bzf.Q.value = 3;
+  buzzGain = ac.createGain(); buzzGain.gain.value = 0;
+  bz.connect(bzf); bzf.connect(buzzGain); buzzGain.connect(master); bz.start();
+}
+function thump(v) {
+  if (!ac || muted) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.16);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.35);
+}
+function click(down) {
+  if (!ac || muted) return;
+  const t = ac.currentTime, n = Math.floor(ac.sampleRate * 0.04);
+  const b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+  const s = ac.createBufferSource(); s.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = down ? 2600 : 1800; f.Q.value = 1.4;
+  const g = ac.createGain(); g.gain.value = 0.55;
+  s.connect(f); f.connect(g); g.connect(master); s.start(t);
+}
+function sting() {
+  if (!ac || muted) return;
+  const t = ac.currentTime;
+  [1318.5, 1332.0, 659.3 * 1.414].forEach((fq, i) => {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = fq;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(i === 2 ? 0.008 : 0.016, t + 1.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 4.3);
+  });
+}
+function setMuted(m) {
+  muted = m;
+  if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.1);
+  soundBtn.textContent = m ? '声音：关' : '声音：开';
+  try { localStorage.setItem('torch-muted', m ? '1' : '0'); } catch (e) {}
+}
+
+// ---------- flashlight ----------
+function setTorch(v) {
+  if (v === on) return;
+  on = v; click(v);
+  torchBtn.textContent = on ? '关掉手电' : '打开手电';
+  if (on && rnd() < 0.5) startEvent('stutter', 0.35);
+}
+function startEvent(type, dur) { ev = { type, t0: time, dur, seed: rnd() * 100 }; }
+function flicker() {
+  if (!ev) return 1;
+  const u = (time - ev.t0) / ev.dur;
+  if (u >= 1) { ev = null; return 1; }
+  const step = Math.floor(time * 30);
+  if (ev.type === 'stutter') return hash1(step + ev.seed) > 0.45 ? 1 : 0.05 + 0.25 * hash1(step * 1.7 + ev.seed);
+  if (ev.type === 'brown') return Math.min(1, 0.32 + 0.18 * Math.sin(time * 37) * Math.sin(time * 5.3) + 0.7 * u * u * u);
+  if (ev.type === 'black') return u < 0.9 ? 0 : (hash1(step + ev.seed) > 0.5 ? 1 : 0.15);
+  return 1;
+}
+function scheduleEvents(dt) {
+  if (!on || ev) return;
+  if (time > nextEv) {
+    const k = rnd();
+    if (k < 0.55) startEvent('stutter', 0.3 + rnd() * 0.45);
+    else if (k < 0.82) startEvent('brown', 1.0 + rnd() * 0.9);
+    else startEvent('black', 1.0 + rnd() * 0.8);
+    nextEv = time + 8 + rnd() * 13;
+  }
+  // staring at the child makes the torch falter
+  if (podDwell > 2.6) { startEvent(rnd() < 0.6 ? 'stutter' : 'black', rnd() < 0.6 ? 0.6 : 1.3); podDwell = -5; nextEv = time + 8 + rnd() * 8; }
+}
+
+// ---------- input ----------
+const pointers = new Map();
+let pinch = null, lastTap = 0, hintHidden = false;
+const hintEl = document.getElementById('hint');
+function hideHint() { if (!hintHidden && started) { hintHidden = true; setTimeout(() => hintEl.classList.add('gone'), 3500); } }
+function touchAim(x, y) { target.x = x; target.y = y - Math.max(56, radT * 0.5); }
+
+canvas.addEventListener('pointerdown', e => {
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+  if (e.pointerType !== 'mouse') {
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), r: radT };
+    } else if (pointers.size === 1) touchAim(e.clientX, e.clientY);
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { target.x = e.clientX; target.y = e.clientY; hideHint(); return; }
+  const p = pointers.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    radT = Math.min(radMax, Math.max(radMin, pinch.r * d / pinch.d));
+  } else if (!pinch) { touchAim(e.clientX, e.clientY); }
+  hideHint();
+});
+function endPointer(e) {
+  const p = pointers.get(e.pointerId); pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = pointers.size ? pinch && null : null;
+  if (!p || !started || e.type === 'pointercancel') return;
+  const moved = Math.hypot(e.clientX - p.x0, e.clientY - p.y0), dur = performance.now() - p.t0;
+  if (e.pointerType === 'mouse') { if (moved < 6 && e.button === 0) setTorch(!on); return; }
+  if (moved < 12 && dur < 280) {
+    const now = performance.now();
+    if (now - lastTap < 320) { setTorch(!on); lastTap = 0; } else lastTap = now;
+  }
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  radT = Math.min(radMax, Math.max(radMin, radT * Math.exp(-e.deltaY * 0.0012)));
+}, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => {
+  if (!started) return;
+  if (e.code === 'KeyF' || (e.code === 'Space' && e.target === document.body)) { e.preventDefault(); setTorch(!on); }
+});
+
+const soundBtn = document.getElementById('sound');
+const torchBtn = document.getElementById('torch');
+soundBtn.addEventListener('click', () => { initAudio(); setMuted(!muted); });
+torchBtn.addEventListener('click', () => setTorch(!on));
+try { muted = localStorage.getItem('torch-muted') === '1'; } catch (e) {}
+
+document.getElementById('start').addEventListener('click', () => {
+  initAudio(); setMuted(muted);
+  started = true;
+  document.getElementById('intro').classList.add('gone');
+  soundBtn.hidden = false; torchBtn.hidden = false;
+  setTimeout(() => { setTorch(true); startEvent('stutter', 0.55); }, 700);
+});
+
+// ---------- frame ----------
+const eyeArr = new Float32Array(16), eyeI = new Float32Array(4);
+EYES.forEach((e, i) => { eyeArr[i * 2] = e[0]; eyeArr[i * 2 + 1] = e[1]; });
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  if (!ready) return;
+
+  // the hand: a little lag, a little tremor
+  const kf = 1 - Math.exp(-dt * 15);
+  lp.x += (target.x - lp.x) * kf; lp.y += (target.y - lp.y) * kf;
+  rad += (radT - rad) * (1 - Math.exp(-dt * 10));
+  const tx = MOTION * (Math.sin(time * 1.7) * 1.6 + Math.sin(time * 4.3 + 1.0) * 0.8 + Math.sin(time * 9.7 + 2.0) * 0.35);
+  const ty = MOTION * (Math.sin(time * 1.3 + 0.5) * 1.6 + Math.sin(time * 5.1 + 2.2) * 0.8 + Math.sin(time * 8.9) * 0.35);
+  const L = { x: lp.x + tx, y: lp.y + ty };
+
+  // camera: the painting slides so the torch can reach every corner
+  const S = Math.max(W / IMG_W, H / IMG_H) * 1.1;
+  const exX = IMG_W * S - W, exY = IMG_H * S - H;
+  const toX = exX * Math.min(1, Math.max(0, L.x / W)), toY = exY * Math.min(1, Math.max(0, L.y / H));
+  if (!offInit) { off.x = exX / 2; off.y = exY / 2; offInit = true; }
+  const ko = 1 - Math.exp(-dt * 2.0);
+  off.x += (toX - off.x) * ko; off.y += (toY - off.y) * ko;
+  const toScreen = ([ix, iy]) => [ix * S - off.x, iy * S - off.y];
+
+  // power, flicker, filament colour
+  scheduleEvents(dt);
+  const f = flicker();
+  power += ((on ? 1 : 0) - power) * (1 - Math.exp(-dt * (on ? 28 : 16)));
+  const P = power * f;
+  const filament = Math.min(1, (1 - f) * 0.8 + (on ? 0 : (1 - power)) * 0.9);
+  if (buzzGain) buzzGain.gain.setTargetAtTime(!muted && ev && on ? 0.012 + 0.02 * (1 - f) : 0, ac.currentTime, 0.03);
+
+  // heartbeat of the fruit; louder and faster the closer the light comes
+  const [psx, psy] = toScreen(POD);
+  const pd = Math.hypot(psx - L.x, psy - L.y);
+  const prox = Math.max(0, 1 - pd / (rad * 2.4)) * (0.3 + 0.7 * P);
+  if (pd < rad * 0.6 && P > 0.5) podDwell += dt; else podDwell = Math.max(Math.min(podDwell, 0) + dt * 0.5, podDwell - dt);
+  const bpm = 54 + 58 * Math.pow(prox, 0.7);
+  heartPhase += dt * bpm / 60;
+  const beat = Math.floor(heartPhase), fr = heartPhase - beat;
+  if (beat !== lastBeat) { lastBeat = beat; dubDone = false; if (started) thump(0.1 + 0.75 * prox); }
+  if (!dubDone && fr > 0.3) { dubDone = true; if (started) thump(0.06 + 0.5 * prox); }
+  const g = (x, s) => Math.exp(-(x * x) / (s * s));
+  const heart = (g(fr, 0.06) + g(fr - 1, 0.06) + 0.65 * g(fr - 0.3, 0.07)) * (0.35 + 0.65 * prox);
+
+  // eyes that open in the dark and shut the moment the light finds them
+  faces.forEach((fc, i) => {
+    const [fx, fy] = toScreen(FACES[i]);
+    const r = Math.hypot(fx - L.x, fy - L.y) / rad;
+    const lit = P * Math.min(1, Math.max(0, (1.65 - r) / 0.45));
+    if (lit > 0.04) fc.darkT = 0; else fc.darkT += dt;
+    const blackout = ev && ev.type === 'black';
+    let tgt = started && fc.darkT > fc.delay * (blackout ? 0.2 : 1) ? 1 : 0;
+    if (DEBUG) tgt = 1;
+    if (time > fc.blinkAt) { if (time > fc.blinkAt + 0.13) fc.blinkAt = time + 2.5 + rnd() * 6; else tgt = 0; }
+    fc.ei += (tgt - fc.ei) * (1 - Math.exp(-dt * (tgt > fc.ei ? 1.1 : 22)));
+    if (tgt && !fc.shown && fc.ei > 0.3) { fc.shown = true; if (time - lastSting > 7) { lastSting = time; sting(); } }
+    if (!tgt && fc.ei < 0.05) fc.shown = false;
+    if (lit > 0.04) fc.delay = 1.6 + rnd() * 2.8;
+    eyeI[i] = fc.ei * (0.75 + 0.25 * Math.sin(time * 2.3 + i * 1.9));
+  });
+
+  gl.uniform1i(U.uTex, 0);
+  gl.uniform1i(U.uMask, 1);
+  gl.uniform2f(U.uRes, canvas.width, canvas.height);
+  gl.uniform2f(U.uImg, IMG_W, IMG_H);
+  gl.uniform2f(U.uOff, off.x * DPR, off.y * DPR);
+  gl.uniform2f(U.uLight, L.x * DPR, L.y * DPR);
+  gl.uniform1f(U.uScale, S * DPR);
+  gl.uniform1f(U.uRad, rad * DPR);
+  gl.uniform1f(U.uPower, P);
+  gl.uniform1f(U.uTime, time);
+  gl.uniform1f(U.uHeart, heart);
+  gl.uniform1f(U.uMotion, MOTION);
+  gl.uniform1f(U.uDpr, DPR);
+  gl.uniform1f(U.uFilament, filament);
+  gl.uniform2fv(U.uEye, eyeArr);
+  gl.uniform1fv(U.uEyeI, eyeI);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
